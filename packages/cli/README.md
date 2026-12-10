@@ -16,19 +16,31 @@ npx @arm8tron/smart-deploy@beta login
 
 ~~~text
 smart-deploy login | logout
-smart-deploy init [--repo URL] [--branch NAME] [--service NAME]
+smart-deploy init [--repo URL] [--branch NAME] [--service NAME] [--yes]
 smart-deploy repo list | show | use URL [--branch NAME]
 smart-deploy service discover | list | select NAME
 smart-deploy analyze
-smart-deploy env list | set NAME VALUE | unset NAME
+smart-deploy env list | set NAME VALUE | set NAME --value-stdin | unset NAME
 smart-deploy domain check SUBDOMAIN | set URL | clear
-smart-deploy deploy [--commit SHA]
+smart-deploy deploy [--commit SHA] [--wait [--timeout SECONDS]]
 smart-deploy deployment delete
 smart-deploy status
 smart-deploy logs [--run ID] [--follow]
-smart-deploy rollback RUN_ID
+smart-deploy rollback RUN_ID [--wait [--timeout SECONDS]]
 smart-deploy config show
 ~~~
+
+Run `smart-deploy COMMAND --help` for details on any command.
+
+## Agents and CI
+
+~~~bash
+export SMART_DEPLOY_TOKEN=sd_cli_...
+smart-deploy init --yes --service web --json
+smart-deploy deploy --wait --json
+~~~
+
+`SMART_DEPLOY_TOKEN` replaces the browser login. `--json` prints exactly one JSON object on stdout (`{"ok":true,"data":...}` or `{"ok":false,"error":{"code","message"}}`) and sends progress to stderr. Commands never prompt without a terminal, and exit codes distinguish usage (2), auth (3), missing setup (4), platform errors (5), failed deployments (6), and `--wait` timeouts (7). Pipe secrets with `env set NAME --value-stdin` so they stay out of shell history.
 
 Login opens a browser authorization flow and uses your existing Smart Deploy GitHub connection. The CLI never receives your GitHub OAuth token.
 
