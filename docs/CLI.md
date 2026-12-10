@@ -20,7 +20,9 @@ smart-deploy service list
 smart-deploy service select web
 ~~~
 
-`init` records only the selected repository, branch, and service in `.smartdeploy/state.json`. The directory is ignored by Git. CLI credentials are stored separately in the user configuration directory; no credentials or environment-secret values are written into the repository.
+`init` records only the selected repository, branch, and service in `.smartdeploy/state.json`. The CLI adds `/.smartdeploy/` to the checkout's root `.gitignore` when saving a selection, preserving existing rules. Commit that ignore-file change with your project. Files already tracked by Git must be untracked separately. CLI credentials are stored separately in the user configuration directory; no credentials or environment-secret values are written into the repository.
+
+Unknown options and options unsupported by the selected command fail with usage exit code 2 before contacting the platform. Smart Analysis accepts LF and CRLF event-stream separators, including separators split across network chunks.
 
 ## Analyze and deploy
 

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const PROJECT_STATE_DIRECTORY = ".smartdeploy";
@@ -51,14 +51,34 @@ export async function readProjectState(workdir: string): Promise<ProjectState | 
 }
 
 export async function writeProjectState(workdir: string, state: ProjectState): Promise<void> {
+	const parsed = parseProjectState(state);
+	await ignoreProjectState(workdir);
 	const directory = join(workdir, PROJECT_STATE_DIRECTORY);
 	const statePath = getProjectStatePath(workdir);
 	const temporaryPath = `${statePath}.${process.pid}.tmp`;
 
 	await mkdir(directory, { recursive: true, mode: 0o700 });
-	await writeFile(temporaryPath, `${JSON.stringify(parseProjectState(state), null, 2)}\n`, {
+	await writeFile(temporaryPath, `${JSON.stringify(parsed, null, 2)}\n`, {
 		encoding: "utf8",
 		mode: 0o600,
 	});
 	await rename(temporaryPath, statePath);
+}
+
+async function ignoreProjectState(workdir: string): Promise<void> {
+	const path = join(workdir, ".gitignore");
+	let content = "";
+	try {
+		content = await readFile(path, "utf8");
+	} catch (error: unknown) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+	}
+	const lines = content.split(/\r?\n/);
+	const rule = `/${PROJECT_STATE_DIRECTORY}/`;
+	const existingRule = lines.lastIndexOf(rule);
+	// A later negation can re-include state, so the ignore rule must follow it.
+	if (existingRule !== -1 && !lines.slice(existingRule + 1).some((line) => line.startsWith("!"))) return;
+	const newline = content.includes("\r\n") ? "\r\n" : "\n";
+	const separator = content && !content.endsWith("\n") ? newline : "";
+	await appendFile(path, `${separator}${rule}${newline}`, "utf8");
 }

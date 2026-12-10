@@ -55,6 +55,7 @@ function respondWith(...routes: Route[]): void {
 		requests.push(request);
 		for (const route of routes) {
 			const response = route(request);
+			if (response?.body instanceof ReadableStream) return new Response(response.body, { status: response.status, headers: { "Content-Type": "text/event-stream" } });
 			if (response) return new Response(JSON.stringify(response.body), { status: response.status, headers: { "Content-Type": "application/json" } });
 		}
 		throw new Error(`Unexpected request ${request.method} ${request.url}`);
@@ -250,6 +251,20 @@ describe("Smart Deploy CLI deploy --wait", () => {
 	const queued = path("POST", "/api/cli/deployments/queue", 202, { runId: "run-1", status: "queued" });
 	const deployments = graphqlOperation("CliDeployments", { repoDeployments: [deploymentRecord] });
 
+	it.each([
+		["--tiemout", "1"],
+		["--tiemout=1"],
+		["--branch", "other-branch"],
+		["--follow"],
+	])("rejects unsupported options before queuing: %s", async (...options) => {
+		const run = harness(await selectedProjectDirectory());
+		respondWith(deployments, queued);
+
+		expect(await runCli(["deploy", ...options, "--json"], run.io)).toBe(2);
+		expect(lastJson(run.stdout).error.code).toBe("usage");
+		expect(requests).toEqual([]);
+	});
+
 	it("returns the run ID immediately without --wait", async () => {
 		const run = harness(await selectedProjectDirectory());
 		respondWith(deployments, queued);
@@ -312,5 +327,34 @@ describe("Smart Deploy CLI deploy --wait", () => {
 
 		expect(await runCli(["deploy", "--wait", "--timeout", "soon"], run.io)).toBe(2);
 		expect(requests).toEqual([]);
+	});
+});
+
+describe("Smart Deploy CLI analysis streams", () => {
+	it.each(["\n", "\r\n"])("reads %j event separators split across chunks and persists the plan", async (newline) => {
+		const run = harness(await selectedProjectDirectory());
+		const scanResults = { response_id: "scan-1", deploy_units: [] };
+		const stream = [
+			"event: progress", 'data: {"message":"Analyzing"}', "",
+			"event: complete", `data: ${JSON.stringify(scanResults)}`, "", "",
+		].join(newline);
+		const bytes = new TextEncoder().encode(stream);
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+				controller.close();
+			},
+		});
+		respondWith(
+			graphqlOperation("CliRepoRecords", { repoRecords: [{ repo_url: "https://github.com/acme/storefront", services: [{ name: "web", path: "." }] }] }),
+			graphqlOperation("CliLatestCommit", { latestCommit: { sha: "abc123" } }),
+			path("POST", "/api/scan/stream", 200, body),
+			path("POST", "/api/deployments/analysis", 200, { ok: true }),
+		);
+
+		expect(await runCli(["analyze", "--json"], run.io)).toBe(0);
+		expect(lastJson(run.stdout)).toEqual({ ok: true, data: scanResults });
+		expect(run.stderr.join("\n")).toContain("Analyzing");
+		expect(requests.find((request) => request.url.endsWith("/api/deployments/analysis"))?.body).toMatchObject({ commitSha: "abc123", scanResults });
 	});
 });

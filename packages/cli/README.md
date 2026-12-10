@@ -44,7 +44,9 @@ smart-deploy deploy --wait --json
 
 Login opens a browser authorization flow and uses your existing Smart Deploy GitHub connection. The CLI never receives your GitHub OAuth token.
 
-Init stores the selected repository, branch, and service in .smartdeploy/state.json, which is ignored by Git. It does not store secrets or deployment credentials in the repository. See the full [CLI guide](https://github.com/anirudh-makuluri/smart-deploy/blob/main/docs/CLI.md) for the analyze, environment-variable, domain, deploy, log, and rollback workflow.
+Init stores the selected repository, branch, and service in .smartdeploy/state.json. Saving a selection adds `/.smartdeploy/` to the checkout's root `.gitignore`, preserving existing rules; commit that ignore-file change with your project. Files already tracked by Git must be untracked separately. It does not store secrets or deployment credentials in the repository. See the full [CLI guide](https://github.com/anirudh-makuluri/smart-deploy/blob/main/docs/CLI.md) for the analyze, environment-variable, domain, deploy, log, and rollback workflow.
+
+Unknown options and options unsupported by the selected command fail with usage exit code 2 before contacting the platform.
 
 Install beta releases explicitly:
 
