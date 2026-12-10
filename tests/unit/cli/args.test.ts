@@ -34,4 +34,26 @@ describe("Smart Deploy CLI argument parsing", () => {
 			expect((error as CliError).code).toBe("usage");
 		}
 	});
+
+	it.each(["--tiemout", "--tiemout=1", "--dry-run"])("rejects unknown option %s", (option) => {
+		expect(() => parseArguments(["deploy", option, "1"])).toThrow("Unknown option");
+	});
+
+	it.each([
+		["deploy", "--branch", "main"],
+		["deploy", "--follow"],
+		["repo", "list", "--branch", "main"],
+		["env", "list", "--value-stdin"],
+	])("rejects options belonging to another command: %s %s", (...args) => {
+		expect(() => parseArguments(args)).toThrow("is not supported");
+	});
+
+	it.each([
+		["init", "--repo", "https://github.com/acme/app", "--branch", "main", "--service", "web", "--non-interactive"],
+		["repo", "use", "https://github.com/acme/app", "--branch", "main"],
+		["rollback", "run-1", "--wait", "--timeout", "60"],
+		["logs", "--run", "run-1", "--follow"],
+	])("accepts supported options for %s", (...args) => {
+		expect(() => parseArguments(args)).not.toThrow();
+	});
 });

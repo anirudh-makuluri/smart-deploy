@@ -249,7 +249,7 @@ async function runAnalysis({ io, progress }: CommandContext): Promise<CommandRes
 	for (;;) {
 		const { done, value } = await reader.read();
 		buffer += decoder.decode(value, { stream: !done });
-		const messages = buffer.split("\n\n");
+		const messages = buffer.split(/\r?\n\r?\n/);
 		buffer = messages.pop() ?? "";
 		for (const message of messages) {
 			const parsed = parseSseMessage(message);
